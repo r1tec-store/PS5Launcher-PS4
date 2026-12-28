@@ -1,0 +1,47 @@
+name: Build PS4 PKG
+on:
+  release:
+    types: [published]
+  push:
+    branches: ['**']
+  workflow_dispatch:
+permissions:
+  contents: write # to attach the PKG to the release
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang lld
+          echo "deb http://security.ubuntu.com/ubuntu focal-security main" | sudo tee /etc/apt/sources.list.d/focal.list
+          sudo apt-get update
+          sudo apt-get install -y libssl1.1
+      - name: Download OpenOrbis
+        run: |
+          curl -fsSL -o /tmp/oo.tgz https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/download/v0.5.4/toolchain-llvm-18.tar.gz
+          mkdir sdk && tar xzf /tmp/oo.tgz -C sdk
+      - name: Build PKG
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # an ordinary push has no tag of its own: it uses the version in ps4/build.sh
+          APP_VERSION="$TAG" OO_PS4_TOOLCHAIN="$PWD/sdk/OpenOrbis/PS4Toolchain" bash ps4/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ps5launcher-pkg
+          path: ps4/build/PS5Launcher-*.pkg
+          if-no-files-found: error
+      - name: Attach the PKG to the release
+        if: github.event_name == 'release'
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+          GH_TOKEN: ${{ github.token }}
+        # also as PS5Launcher.pkg: a name that never changes, so .../releases/latest/download/PS5Launcher.pkg always gives the newest
+        run: |
+          f=$(ls ps4/build/PS5Launcher-*.pkg)
+          cp "$f" ps4/build/PS5Launcher.pkg
+          gh release upload "$TAG" "$f" ps4/build/PS5Launcher.pkg --clobber

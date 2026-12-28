@@ -1,0 +1,85 @@
+// Shared by the app and the PS-button daemon (jailbroken console only)
+#pragma once
+#include <stdint.h>
+#include <stdio.h>
+#include <string>
+#include <vector>
+static std::vector<std::string> history; // this app's own notifications
+#include <unistd.h>
+#include <orbis/libkernel.h>
+#include <orbis/UserService.h>
+#include <orbis/SystemService.h>
+#include "i18n.h"
+#define DATA_DIR "/user/data/ps5launcher" // all of the app's own files
+#define APP_ID "PSLR00001"
+#define DAEMON_ID "PSLR00002"
+#define FLAG DATA_DIR "/redirect"
+#define GO_HOME DATA_DIR "/home"      // PS was pressed while the app was in front
+#define PIN_OFF DATA_DIR "/redirect_off" // the user switched the pin off
+#define BEAT DATA_DIR "/alive"           // the daemon writes the time here while it reads the pad
+
+// linked at build time (library libSceLncUtil inside libSceSystemService);
+// sceKernelDlsym cannot find these
+extern "C" int sceLncUtilInitialize(void);
+
+static void notify(const char *what, unsigned code = 0) { // system pop-up
+    OrbisNotificationRequest r = {};
+    r.targetId = -1;
+    snprintf(r.message, sizeof(r.message), code ? "%s 0x%08X" : "%s", what, code);
+    history.push_back(r.message);
+    sceKernelSendNotificationRequest(0, &r, sizeof(r), 0);
+}
+static void *sym(const char *module, const char *name) {
+    int h = sceKernelLoadStartModule(module, 0, 0, 0, 0, 0);
+    void *f = 0;
+    if (h > 0) sceKernelDlsym(h, name, &f);
+    return f;
+}
+static bool goldhen() { // GoldHEN SDK: syscall 500, command 2
+    uint64_t backup[16] = {0};
+    long r;
+    unsigned char failed;
+    asm volatile("syscall; setc %1" : "=a"(r), "=q"(failed) : "a"(500L), "D"(2L), "S"(backup)
+                 : "rcx", "rdx", "r8", "r9", "r10", "r11", "memory");
+    return !failed && r == 0;
+}
+static bool jailbreak() {
+    if (goldhen() && access("/user/app", F_OK) == 0) return true;
+    // fallback: jb.prx from the original Itemzflow
+    int (*jb)() = (int (*)())sym("/app0/Media/jb.prx", "jailbreak_me");
+    return jb && jb() == 0;
+}
+static void lncReady() {
+    static bool ready = false;
+    if (!ready) sceLncUtilInitialize(), ready = true;
+}
+// The autostart payload cannot look the LncUtil functions up by name. The app has them, so it
+// saves which system module they are in and where inside it; that holds in every process.
+#define LNC_FILE DATA_DIR "/lnc.txt"
+static bool saveLncPlace(char *what, size_t room) { // "module init launch", also for app.log
+    const char *init = (const char *)&sceLncUtilInitialize, *start = (const char *)&sceLncUtilLaunchApp;
+    OrbisKernelModule list[256];
+    size_t count = 0;
+    snprintf(what, room, "not found");
+    if (sceKernelGetModuleList(list, 256, &count) != 0) return false;
+    for (size_t i = 0; i < count && i < 256; i++) {
+        OrbisKernelModuleInfo m = {};
+        m.size = sizeof(m);
+        if (sceKernelGetModuleInfo(list[i], &m) != 0) continue;
+        const char *base = (const char *)m.segmentInfo[0].address; // the code
+        const size_t size = m.segmentInfo[0].size;
+        if (start < base || start >= base + size || init < base || init >= base + size) continue;
+        snprintf(what, room, "%.200s %ld %ld", m.name, (long)(init - base), (long)(start - base));
+        FILE *f = fopen(LNC_FILE, "w");
+        if (!f) return false;
+        bool ok = fprintf(f, "%s\n", what) > 0;
+        return fclose(f) == 0 && ok;
+    }
+    return false;
+}
+static int launch(const char *id) {
+    struct { uint32_t sz; int user, opt; uint64_t crash; int flag; } p = {sizeof(p), 0, 0, 0, 2};
+    lncReady();
+    sceUserServiceGetForegroundUser(&p.user);
+    return sceLncUtilLaunchApp(id, 0, (LncAppParam *)&p);
+}
