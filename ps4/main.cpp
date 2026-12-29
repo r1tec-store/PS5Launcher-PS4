@@ -1055,7 +1055,7 @@ int main() {
                 static long long seconds = 0;
                 static time_t playedAt = 0;
                 if (playedId != games[sel].id || ::time(0) != playedAt) // the file is read once a second at most
-                    playedId = games[sel].id, playedAt = ::time(0), seconds = readNumber(playPath(playedId).c_str());
+                    playedId = games[sel].id, playedAt = ::time(0), seconds = playedSeconds(playedId);
                 played = seconds >= 3600 ? std::to_string(seconds / 3600) + tr("h", " ч")
                                          : std::to_string(seconds / 60) + tr("m", " мин");
             }
@@ -1066,7 +1066,7 @@ int main() {
                 const bool title = !games.empty() && counts[sel] == -1;
                 drawDash(fb, face, totals, totalsReady, padCount, dash);
                 drawPlayTime(fb, face, title ? games[sel].name : "",
-                             title ? readNumber(playPath(games[sel].id).c_str()) : 0, redirect, dash);
+                             title ? playedSeconds(games[sel].id) : 0, redirect, dash);
             }
             if (favUp > 0) {
                 int middle;

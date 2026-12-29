@@ -19,6 +19,18 @@ static long long readNumber(const char *path) {
     }
     return n;
 }
+// GoldHEN counts every title it sees start, also outside PS5Launcher: /data/GoldHEN/stats/<id>.ini,
+// "Time_Played = <seconds>". Only read; the larger of its count and PS5Launcher's own is shown.
+static long long playedSeconds(const std::string &id) {
+    long long own = readNumber(playPath(id).c_str()), hen = 0;
+    if (FILE *f = fopen(("/data/GoldHEN/stats/" + id + ".ini").c_str(), "r")) {
+        char line[128];
+        while (fgets(line, sizeof(line), f))
+            if (sscanf(line, " Time_Played = %lld", &hen) == 1) break;
+        fclose(f);
+    }
+    return hen > own ? hen : own;
+}
 static void writeNumber(const std::string &path, long long n) { // never leaves a half-written file
     std::string part = path + ".new";
     FILE *f = fopen(part.c_str(), "w");
