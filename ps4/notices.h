@@ -144,8 +144,12 @@ static void drawNotices(uint32_t *fb, FT_Face f, const uint32_t *base, const std
     }
     int x = icon(fb, f, 2, 96, 996);
     x = text(fb, f, 28, x, 1028, tr("Select", "Отметить"), 0xffffff, 220) + 48;
-    x = icon(fb, f, 5, x, 996);
+    x = icon(fb, f, 3, x, 996);
     x = text(fb, f, 28, x, 1028, picked.empty() ? tr("Delete", "Удалить") : std::string(tr("Delete", "Удалить")) + " (" + std::to_string(picked.size()) + ")", 0xffffff, 220) + 48;
+    x = icon(fb, f, 4, x, 996);
+    x = text(fb, f, 28, x, 1028, tr("Delete all", "Удалить все"), 0xffffff, 220) + 48;
+    x = icon(fb, f, 5, x, 996);
+    x = text(fb, f, 28, x, 1028, tr("More", "Ещё"), 0xffffff, 220) + 48;
     x = icon(fb, f, 6, x, 996);
     text(fb, f, 28, x, 1028, tr("Back", "Назад"), 0xffffff, 220);
 }

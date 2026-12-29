@@ -89,7 +89,6 @@ int main() {
     uint64_t checked = 0;
     if (root) lncReady();
     std::map<std::string, long> fresh; // per title: newest of installed and last opened (see freshness)
-    static Library lib;                 // the Library page (page 6)
     std::vector<Notice> notices;        // the PS4's notifications, newest first (page 7)
     long noticeSeen = 0, noticeDots = 0, newestNotice = -1; // opened up to / marked new on the page / newest so far
     uint64_t noticeAt = 0, bannerUntil = 0;
@@ -197,6 +196,7 @@ int main() {
         return (int)(ui::PAN / 2.f * (1 + sinf(s * 6.2831853f / 40)) + 0.5f);
     };
     std::string loaded; // id of the wallpaper on screen
+    static Library lib;  // the Library page (page 6)
     static Gallery gallery;
     if (root) useTheme(THEME_FILE);
     ui::compose(base, 0);
@@ -452,7 +452,7 @@ int main() {
             if (page == 6) { // Game Library grid
                 lib.refresh(all, apps, fresh); // "all" may have been sorted again meanwhile
                 int r = lib.input(down, status);
-                if (r) dirty = 2;
+                if (r) dirty = 2, moved = time; // the background follows once the cursor rests
                 if (r == 3) {
                     std::string id = lib.list[lib.row]->id;
                     page = 0;
@@ -461,7 +461,7 @@ int main() {
                 if (down & ORBIS_PAD_BUTTON_CIRCLE) page = 0, dirty = 2;
                 down = 0;
             }
-            if (page == 7 && item < 0) { // notifications: X ticks one, Options deletes
+            if (page == 7 && item < 0) { // notifications: X ticks, Square deletes, Triangle deletes all, Options: the menu
                 int n = notices.size(), was = noticeRow;
                 if ((down & ORBIS_PAD_BUTTON_UP) && noticeRow > 0) noticeRow--;
                 if ((down & ORBIS_PAD_BUTTON_DOWN) && noticeRow + 1 < n) noticeRow++;
@@ -469,12 +469,19 @@ int main() {
                 if (noticeRow < scroll) scroll = noticeRow;
                 if (noticeRow >= scroll + 6) scroll = noticeRow - 5;
                 if (was != noticeRow) dirty = 2;
-                if ((down & (ORBIS_PAD_BUTTON_CROSS | ORBIS_PAD_BUTTON_SQUARE)) && n) {
+                if ((down & ORBIS_PAD_BUTTON_CROSS) && n) {
                     long id = notices[noticeRow].id;
                     if (!noticePicked.erase(id)) noticePicked.insert(id);
                     dirty = 2;
                 }
-                if ((down & (ORBIS_PAD_BUTTON_OPTIONS | ORBIS_PAD_BUTTON_TRIANGLE)) && n) {
+                if ((down & ORBIS_PAD_BUTTON_SQUARE) && n) // the ticked ones, or else the highlighted one: at once
+                    deleteNotices(noticePicked.empty() ? std::set<long>{notices[noticeRow].id} : noticePicked);
+                if ((down & ORBIS_PAD_BUTTON_TRIANGLE) && n) { // all of them, after a question
+                    rows = {{tr("No, cancel", "Нет, отмена"), CANCEL},
+                            {std::string(tr("Yes, delete all ", "Да, удалить все ")) + std::to_string(n), DEL_ALL_YES}};
+                    target = "", powerMenu = true, item = 0, dirty = 2;
+                }
+                if ((down & ORBIS_PAD_BUTTON_OPTIONS) && n) {
                     rows.clear(), target = "", powerMenu = true, item = 0, dirty = 2;
                     if (!noticePicked.empty())
                         rows.push_back({std::string(tr("Delete selected", "Удалить отмеченные")) + " (" + std::to_string(noticePicked.size()) + ")", DEL_PICKED});
@@ -912,8 +919,11 @@ int main() {
             notices.swap(now), newestNotice = newest;
         }
         if (bannerUntil && time > bannerUntil) bannerUntil = 0, dirty = 2;
+        // the title whose picture is the background: the selected tile at home, the focused one in the Library
+        const ui::Game *want = page == 6 ? (lib.focus == 0 && lib.row < (int)lib.list.size() ? lib.list[lib.row] : nullptr)
+                             : page == 0 && !games.empty() ? &games[sel] : nullptr;
         if (wall.state == 2) {
-            if (!games.empty() && wall.id == games[sel].id) {
+            if (want && wall.id == want->id) {
                 memcpy(fadeFrom, shownBg, sizeof(fadeFrom)); // what is on screen now fades into the new picture
                 memcpy(base, wall.out, sizeof(base));
                 drifting = wall.moving;
@@ -923,7 +933,7 @@ int main() {
             }
             wall.state = 0;
         }
-        if (wall.state == 0 && resting && !games.empty() && loaded != games[sel].id) wall.request(games[sel]);
+        if (wall.state == 0 && resting && want && loaded != want->id) wall.request(*want);
         if (root && resting && !scanning && time - checked > 1500000) { // which apps are open?
             open = systemApps(), found.clear(), checking = 0, scanning = true;
             for (auto &s : open) found.insert(s.first);
@@ -1006,23 +1016,34 @@ int main() {
             loader.request(games[sel], user);
         if (page == 5 && gallery.pump()) dirty = 2;
         const bool home = page == 0 && !picking && !patching;
-        if (home && blend < 1) { // 0.35 s fade
+        const bool walled = (home || page == 6) && !picking && !patching; // pages drawn on the moving picture
+        if (walled && blend < 1) { // 0.35 s fade
             blend += dt / 0.35f;
             if (blend > 1) blend = 1;
             dirty = 2;
         }
-        if (home && drifting && resting && driftOffset(time) != driftAt) dirty = dirty ? dirty : 1; // a few frames a second, none while scrolling
+        if (walled && drifting && resting && driftOffset(time) != driftAt) dirty = dirty ? dirty : 1; // a few frames a second, none while scrolling
         if (!dirty) { sceKernelUsleep(16000); continue; }
         dirty--;
         std::string card1, card2;
         int percent = -1;
         ui::unread = unreadNotices(notices, noticeSeen); // the badge on the bell
         if (!games.empty() && cache.count(games[sel].id)) cardText(cache[games[sel].id], card1, card2, percent);
+        auto background = [&]() -> const uint32_t * { // the picture as it is now: fading in, drifting, or still
+            const uint32_t *bg = base;
+            if (drifting || blend < 1) {
+                if (drifting) driftAt = driftOffset(time), ui::drift(view, wideShown, (float)driftAt);
+                else memcpy(view, base, sizeof(view));
+                if (blend < 1) ui::crossfade(view, fadeFrom, (int)(blend * 255));
+                bg = view;
+            }
+            return shownBg = bg;
+        };
         if (picking)
             drawPicker(fb, face, base, folders[pickFolder].name, all, apps, folders, pickFolder, chosen, pickRow, pickTop);
         else if (patching) drawPatches(fb, face, base, patchGame, patchVersion, patches, patchRow, patchError);
         else if (page == 5) drawGallery(fb, face, base, gallery);
-        else if (page == 6) lib.refresh(all, apps, fresh), drawGameLibrary(fb, face, base, lib, all, apps, running);
+        else if (page == 6) lib.refresh(all, apps, fresh), drawGameLibrary(fb, face, background(), lib, all, apps, running);
         else if (page == 3) drawLibrary(fb, face, base, totals, all, libRow, libTop);
         else if (page == 4) drawDetails(fb, face, base, libGame, libDetails, scroll, 2);
         else if (page == 7) drawNotices(fb, face, base, notices, noticeDots, all, noticeRow, scroll, noticePicked);
@@ -1038,14 +1059,7 @@ int main() {
                 played = seconds >= 3600 ? std::to_string(seconds / 3600) + tr("h", " ч")
                                          : std::to_string(seconds / 60) + tr("m", " мин");
             }
-            const uint32_t *bg = base;
-            if (drifting || blend < 1) {
-                if (drifting) driftAt = driftOffset(time), ui::drift(view, wideShown, (float)driftAt);
-                else memcpy(view, base, sizeof(view));
-                if (blend < 1) ui::crossfade(view, fadeFrom, (int)(blend * 255));
-                bg = view;
-            }
-            shownBg = bg;
+            const uint32_t *bg = background();
             ui::draw(fb, face, games, counts, opened >= 0 ? folders[opened].name : "", sel, pos, bg, status, focus, tab,
                      running, hen, fade, card1, card2, percent, dash > favUp ? dash : favUp, played);
             if (dash > 0) {
