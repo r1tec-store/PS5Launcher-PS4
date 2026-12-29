@@ -1,4 +1,5 @@
 // Waits for the PS button and brings the app to the front. Exits when FLAG is removed.
+#include <string.h>
 #include <time.h>
 #include <sys/stat.h>
 #include <orbis/Pad.h>
@@ -9,6 +10,7 @@
 
 extern "C" int sceLncUtilSuspendApp(int app, int flag);
 extern "C" int sceLncUtilGetAppId(const char *id);
+extern "C" int sceLncUtilGetAppTitleId(int app, char *title);
 #define SUSPEND_NEEDED 0x80940011 // a game is in front: the system wants it suspended before another big app opens
 
 // what each launch answered, for FTP: /data/ps5launcher/ps.log
@@ -69,15 +71,25 @@ int main() {
                 pressed = last;
                 // a game in front: suspend it ourselves first. Launching over it makes the PS4 ask
                 // "the game will be suspended, continue?"; suspending first opens PS5Launcher without asking
+                // A port (Blur, PES: no CUSA id) takes longer to be suspended than a PS4 game: launching
+                // before it is done is what makes the PS4 ask. So: wait, and never launch while it says "suspend first".
                 int game = sceSystemServiceGetAppIdOfBigApp(), self = sceLncUtilGetAppId(APP_ID);
-                if (game > 0 && game != self) note("suspend first", sceLncUtilSuspendApp(game, 0));
+                if (game > 0 && game != self) {
+                    char title[16] = {0};
+                    sceLncUtilGetAppTitleId(game, title);
+                    int s = sceLncUtilSuspendApp(game, 0);
+                    note("suspend first", s);
+                    if (s == 0 && strncmp(title, "CUSA", 4)) sceKernelUsleep(1000000), note("waited for a port, ms", 1000);
+                }
                 int r = launch(APP_ID);
                 note("press", r);
-                if ((unsigned)r == SUSPEND_NEEDED) { // the game stays in the background and can be resumed
+                for (int tries = 0; (unsigned)r == SUSPEND_NEEDED && tries < 3; tries++) { // still not suspended: again, slower
                     int game = sceSystemServiceGetAppIdOfBigApp();
                     int s = game > 0 ? sceLncUtilSuspendApp(game, 0) : -1;
                     note("suspend", s);
-                    if (s == 0) note("after suspend", r = launch(APP_ID));
+                    if (s != 0) break;
+                    sceKernelUsleep(700000);
+                    note("after suspend", r = launch(APP_ID));
                 }
                 if (r < 0 && (unsigned)r != SUSPEND_NEEDED) { // refused: we were probably in front, so retry once after the home screen appears
                     again = true;

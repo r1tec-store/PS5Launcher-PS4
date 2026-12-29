@@ -88,6 +88,7 @@ int main() {
     bool scanning = false;
     uint64_t checked = 0;
     if (root) lncReady();
+    static Library lib;  // the Library page (page 6)
     std::map<std::string, long> fresh; // per title: newest of installed and last opened (see freshness)
     std::vector<Notice> notices;        // the PS4's notifications, newest first (page 7)
     long noticeSeen = 0, noticeDots = 0, newestNotice = -1; // opened up to / marked new on the page / newest so far
@@ -196,7 +197,6 @@ int main() {
         return (int)(ui::PAN / 2.f * (1 + sinf(s * 6.2831853f / 40)) + 0.5f);
     };
     std::string loaded; // id of the wallpaper on screen
-    static Library lib;  // the Library page (page 6)
     static Gallery gallery;
     if (root) useTheme(THEME_FILE);
     ui::compose(base, 0);
