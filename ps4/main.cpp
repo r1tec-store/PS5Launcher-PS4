@@ -979,6 +979,7 @@ int main() {
                 char code[32];
                 snprintf(code, sizeof(code), "0x%X / %X", (unsigned)update.error, (unsigned)update.verify);
                 updateInfo = std::string(tr("update check failed ", "обновления не проверены ")) + code;
+                step((std::string("update check failed ") + code).c_str()); // for FTP: app.log
             } else if (update.newer()) {
                 updateInfo = tr("new version ", "доступна версия ") + update.latest;
                 status = std::string(tr("Update available: version ", "Доступно обновление: версия ")) + update.latest +

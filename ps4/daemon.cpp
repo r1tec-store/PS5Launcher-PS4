@@ -77,9 +77,14 @@ int main() {
                 if (game > 0 && game != self) {
                     char title[16] = {0};
                     sceLncUtilGetAppTitleId(game, title);
+                    note((std::string("in front ") + title).c_str(), game);
                     int s = sceLncUtilSuspendApp(game, 0);
                     note("suspend first", s);
-                    if (s == 0 && strncmp(title, "CUSA", 4)) sceKernelUsleep(1000000), note("waited for a port, ms", 1000);
+                    if (s == 0 && strncmp(title, "CUSA", 4)) { // a port: wait until the system no longer has it in front
+                        int waited = 0, big = game;
+                        while (waited < 2000 && (big = sceSystemServiceGetAppIdOfBigApp()) == game) sceKernelUsleep(100000), waited += 100;
+                        note("port in front after ms", waited), note("big app now", big);
+                    }
                 }
                 int r = launch(APP_ID);
                 note("press", r);
