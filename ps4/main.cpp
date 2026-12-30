@@ -216,7 +216,14 @@ int main() {
         for (int i = 0; i < (int)folders.size(); i++)
             for (auto &id : folders[i].ids) inside[i] += installed.count(id);
         std::vector<bool> placed(folders.size(), false);
-        auto addFolder = [&](int i) { // folders are on both tabs
+        // a folder is on one row: Games when it holds a game, Media when it holds only apps; empty: both, so it can be filled
+        std::vector<int> side(folders.size(), -1);
+        for (int i = 0; i < (int)folders.size(); i++)
+            for (auto &id : folders[i].ids)
+                if (installed.count(id)) side[i] = apps.count(id) && side[i] != 0 ? 1 : 0;
+        auto addFolder = [&](int i) {
+            placed[i] = true;
+            if (side[i] >= 0 && side[i] != tab) return; // it is on the other row
             folderIcons.push_back(folderIcon(folders[i], all));
             games.push_back({"F:" + std::to_string(i), folders[i].name, "", folderIcons.back()});
             counts.push_back(inside[i]), placed[i] = true;
@@ -839,16 +846,16 @@ int main() {
             else if (cross && focus == 4) openSettings(user);
             else if (cross && focus == 7) openNotices(), dirty = 2;
             else if (cross && focus == 5) // this app's own settings
-                rows = {{tr("System settings", "Системные настройки"), PS4_SETTINGS},
-                        {sfx::enabled ? tr("Sounds: On", "Звуки: вкл") : tr("Sounds: Off", "Звуки: выкл"), SOUND},
-                        {languageLabel(), LANGUAGE},
-                        {autostart ? tr("Open after boot: On", "Открывать после загрузки: вкл")
-                          : tr("Open after boot: Off", "Открывать после загрузки: выкл"), AUTOSTART},
+                rows = {{sfx::enabled ? tr("Sounds: On", "Звуки: вкл") : tr("Sounds: Off", "Звуки: выкл"), SOUND},
                         {orderLabel(orderMode()), ORDER},
                         {limit12 ? tr("Limit home screen to 12: On", "Не больше 12 на главном экране: вкл")
                                  : tr("Limit home screen to 12: Off", "Не больше 12 на главном экране: выкл"), LIMIT},
-                        {tr("Import PS4 folders", "Импорт папок PS4"), IMPORT_FOLDERS},
+                        {languageLabel(), LANGUAGE},
+                        {autostart ? tr("Open after boot: On", "Открывать после загрузки: вкл")
+                          : tr("Open after boot: Off", "Открывать после загрузки: выкл"), AUTOSTART},
                         {tr("Theme", "Тема"), THEMES},
+                        {tr("Import PS4 folders", "Импорт папок PS4"), IMPORT_FOLDERS},
+                        {tr("System settings", "Системные настройки"), PS4_SETTINGS},
                         {std::string(tr("PS5Launcher ", "PS5Launcher ")) + APP_VERSION + (updateInfo.empty() ? "" : ": " + updateInfo), CANCEL},
                         {tr("Close", "Закрыть"), CANCEL}},
                 item = 0, powerMenu = true, dirty = 2;
