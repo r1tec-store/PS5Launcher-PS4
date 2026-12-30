@@ -131,7 +131,7 @@ static void scan(std::vector<ui::Game> &list, const char *apps, const std::strin
     closedir(d);
 }
 // PS4 apps that come with the console (in /system_ex/app, not /user/app): shown with the others, on Media
-static const char *const SYSTEM_TITLES[] = {"NPXS20111", "NPXS20104", "NPXS20102"}; // Library, Capture Gallery, Internet Browser
+static const char *const SYSTEM_TITLES[] = {"NPXS20104", "NPXS20102"}; // Capture Gallery, Internet Browser
 static bool systemTitle(const std::string &id) { return !id.compare(0, 4, "NPXS"); } // never deleted
 static std::vector<ui::Game> loadGames() {
     std::vector<ui::Game> list;
