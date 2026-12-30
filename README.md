@@ -60,6 +60,18 @@ GitHub Actions builds the PKG on every push and attaches it to each published re
 Locally: `OO_PS4_TOOLCHAIN=/path/to/PS4Toolchain [APP_VERSION=1.00] bash ps4/build.sh`
 (needs the [OpenOrbis PS4 toolchain](https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain)).
 
+## Thanks
+
+PS5Launcher started as a fork of **Orbita** by [**kiabi-design**](https://github.com/kiabi-design):
+[github.com/kiabi-design/Ps5-ui-](https://github.com/kiabi-design/Ps5-ui-). Thank you for the original
+PS5-style home screen, its game pages, trophies, widgets, folders and PS-button pin, which all of this builds on.
+
+Also thanks to:
+- [OpenOrbis PS4 Toolchain](https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain), used to build the app.
+- [GoldHEN](https://github.com/GoldHEN) (its logo is used on the HEN button) and nexHEN.
+- [Itemzflow](https://github.com/LightningMods/Itemzflow), where `jb.prx` and the way to close apps come from.
+- [stb_image](https://github.com/nothings/stb) by Sean Barrett, for loading pictures.
+
 ## License
 
-GPL-3.0, see [LICENSE](LICENSE). Based on [kiabi-design/Ps5-ui-](https://github.com/kiabi-design/Ps5-ui-) (GPL-3.0).
+GPL-3.0, see [LICENSE](LICENSE), the same as the original project.
