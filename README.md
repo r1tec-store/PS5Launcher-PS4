@@ -5,6 +5,9 @@ A PS5-style home screen for jailbroken PS4 consoles (GoldHEN or nexHEN).
 **Download (always the newest version):**
 https://github.com/r1tec-store/PS5Launcher-PS4/releases/latest/download/PS5Launcher.pkg
 
+**VirusTotal scan of v1.04** (0/58, clean): https://www.virustotal.com/gui/file/9c8cc475ed6260638630ae369396bf71c76ee12240625e32b830a21d4b3016d0  
+SHA-256: `9c8cc475ed6260638630ae369396bf71c76ee12240625e32b830a21d4b3016d0`
+
 All versions and their notes: https://github.com/r1tec-store/PS5Launcher-PS4/releases
 
 ## Install
