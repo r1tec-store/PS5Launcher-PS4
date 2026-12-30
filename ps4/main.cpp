@@ -1,3 +1,4 @@
+#include <errno.h>
 #include <sstream>
 #include <orbis/Sysmodule.h>
 #include <orbis/SystemService.h>
@@ -43,7 +44,7 @@ static void step(const char *what) {
 
 // menu actions
 enum Act { CANCEL, CLOSE_APP, INFO, RENAME, DELETE, DELETE_YES, NEW_FOLDER, PICK, RENAME_FOLDER, DELETE_FOLDER, DELETE_FOLDER_YES,
-           TAKE_OUT, FAVORITE, UNFAVORITE, PATCHES, REDIRECT, PS4_SETTINGS, REST, OFF, RESTART, OFF_YES, RESTART_YES, SOUND, THEMES, AUTOSTART, SWITCH_TAB, REORDER, ORDER, ADD_TO_FOLDER, INTO_FOLDER, INTO_NEW_FOLDER, RESUME, LIMIT, IMPORT_FOLDERS, NOTICES, DEL_NOTICE, DEL_PICKED, DEL_ALL, DEL_ALL_YES };
+           TAKE_OUT, FAVORITE, UNFAVORITE, PATCHES, REDIRECT, PS4_SETTINGS, REST, OFF, RESTART, OFF_YES, RESTART_YES, SOUND, THEMES, AUTOSTART, SWITCH_TAB, REORDER, ORDER, ADD_TO_FOLDER, INTO_FOLDER, INTO_NEW_FOLDER, RESUME, LIMIT, IMPORT_FOLDERS, NOTICES, DEL_NOTICE, DEL_PICKED, DEL_ALL, DEL_ALL_YES, LANGUAGE };
 typedef std::vector<std::pair<std::string, Act>> Menu;
 
 static bool isFolder(const std::string &id) { return !id.compare(0, 2, "F:"); }
@@ -55,7 +56,7 @@ static std::string cleanName(std::string s) { // names are stored one per line, 
 }
 
 int main() {
-    initLanguage();
+    initLanguage(LANGUAGE_FILE);
     if (sceSysmoduleLoadModule(ORBIS_SYSMODULE_FREETYPE_OL) < 0) die("freetype\n");
     Scene2D *scene = new Scene2D(1920, 1080, 4);
     if (!scene->Init(0x4000000, 2)) die("video\n");
@@ -186,6 +187,7 @@ int main() {
     static Wallpaper wall;
     // home background: the new picture fades in (blend 0..1), then drifts slowly sideways
     static uint32_t wideShown[ui::WW * ui::H], fadeFrom[ui::W * ui::H], view[ui::W * ui::H];
+    static uint32_t libBg[ui::W * ui::H]; // the Library's plain background
     const uint32_t *shownBg = base; // what the last home frame was drawn on
     bool drifting = false, firstShown = false;
     float blend = 1;
@@ -452,7 +454,7 @@ int main() {
             if (page == 6) { // Game Library grid
                 lib.refresh(all, apps, fresh); // "all" may have been sorted again meanwhile
                 int r = lib.input(down, status);
-                if (r) dirty = 2, moved = time; // the background follows once the cursor rests
+                if (r) dirty = 2;
                 if (r == 3) {
                     std::string id = lib.list[lib.row]->id;
                     page = 0;
@@ -567,6 +569,13 @@ int main() {
                         deleteNotices(ids);
                     }
                     else if (pick == THEMES) gallery.open(), page = 5;
+                    else if (pick == LANGUAGE) { // the console's, then each language in turn
+                        int next = g_choice + 1 >= LANG_COUNT ? -1 : g_choice + 1;
+                        if (next < 0 ? unlink(LANGUAGE_FILE) != 0 && errno != ENOENT : !writeText(LANGUAGE_FILE, std::to_string(next) + "\n"))
+                            status = tr("Could not save the setting", "Не удалось сохранить настройку");
+                        setLanguageChoice(next);
+                        relabel(LANGUAGE, languageLabel());
+                    }
                     else if (pick == SOUND) {
                         sfx::setEnabled(!sfx::enabled);
                         relabel(SOUND, sfx::enabled ? tr("Sounds: On", "Звуки: вкл") : tr("Sounds: Off", "Звуки: выкл"));
@@ -832,6 +841,7 @@ int main() {
             else if (cross && focus == 5) // this app's own settings
                 rows = {{tr("System settings", "Системные настройки"), PS4_SETTINGS},
                         {sfx::enabled ? tr("Sounds: On", "Звуки: вкл") : tr("Sounds: Off", "Звуки: выкл"), SOUND},
+                        {languageLabel(), LANGUAGE},
                         {autostart ? tr("Open after boot: On", "Открывать после загрузки: вкл")
                           : tr("Open after boot: Off", "Открывать после загрузки: выкл"), AUTOSTART},
                         {orderLabel(orderMode()), ORDER},
@@ -877,6 +887,7 @@ int main() {
                 add(tr("Cancel", "Отмена"), CANCEL);
             } else if (cross && (focus == 0 || focus == 8) && !games.empty() && counts[sel] == LIBRARY_TILE) {
                 page = 6, lib.section = tab == 1 ? 2 : 1, lib.row = lib.top = lib.focus = 0, dirty = 2;
+                ui::compose(libBg, 0); // the theme's own picture, without a game's
             } else if (cross && (focus == 0 || focus == 8) && !games.empty() && counts[sel] >= 0) { // open a folder
                 opened = atoi(games[sel].id.c_str() + 2), focus = 0, status = "";
                 ui::compose(base, 0);
@@ -919,9 +930,7 @@ int main() {
             notices.swap(now), newestNotice = newest;
         }
         if (bannerUntil && time > bannerUntil) bannerUntil = 0, dirty = 2;
-        // the title whose picture is the background: the selected tile at home, the focused one in the Library
-        const ui::Game *want = page == 6 ? (lib.focus == 0 && lib.row < (int)lib.list.size() ? lib.list[lib.row] : nullptr)
-                             : page == 0 && !games.empty() ? &games[sel] : nullptr;
+        const ui::Game *want = page == 0 && !games.empty() ? &games[sel] : nullptr; // whose picture is the home background
         if (wall.state == 2) {
             if (want && wall.id == want->id) {
                 memcpy(fadeFrom, shownBg, sizeof(fadeFrom)); // what is on screen now fades into the new picture
@@ -1017,13 +1026,12 @@ int main() {
             loader.request(games[sel], user);
         if (page == 5 && gallery.pump()) dirty = 2;
         const bool home = page == 0 && !picking && !patching;
-        const bool walled = (home || page == 6) && !picking && !patching; // pages drawn on the moving picture
-        if (walled && blend < 1) { // 0.35 s fade
+        if (home && blend < 1) { // 0.35 s fade
             blend += dt / 0.35f;
             if (blend > 1) blend = 1;
             dirty = 2;
         }
-        if (walled && drifting && resting && driftOffset(time) != driftAt) dirty = dirty ? dirty : 1; // a few frames a second, none while scrolling
+        if (home && drifting && resting && driftOffset(time) != driftAt) dirty = dirty ? dirty : 1; // a few frames a second, none while scrolling
         if (!dirty) { sceKernelUsleep(16000); continue; }
         dirty--;
         std::string card1, card2;
@@ -1044,7 +1052,7 @@ int main() {
             drawPicker(fb, face, base, folders[pickFolder].name, all, apps, folders, pickFolder, chosen, pickRow, pickTop);
         else if (patching) drawPatches(fb, face, base, patchGame, patchVersion, patches, patchRow, patchError);
         else if (page == 5) drawGallery(fb, face, base, gallery);
-        else if (page == 6) lib.refresh(all, apps, fresh), drawGameLibrary(fb, face, background(), lib, all, apps, running);
+        else if (page == 6) lib.refresh(all, apps, fresh), drawGameLibrary(fb, face, libBg, lib, all, apps, running);
         else if (page == 3) drawLibrary(fb, face, base, totals, all, libRow, libTop);
         else if (page == 4) drawDetails(fb, face, base, libGame, libDetails, scroll, 2);
         else if (page == 7) drawNotices(fb, face, base, notices, noticeDots, all, noticeRow, scroll, noticePicked);

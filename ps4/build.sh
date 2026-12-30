@@ -6,7 +6,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 B="$ROOT/ps4/build"; BIN="$T/bin/linux"
 TID=PSLR00001; CID=IV0000-${TID}_00-PS5LAUNCHER00000; 
 # version from the release tag (2.15 or v2.15); the PS4 wants it written as 02.15
-APP_VERSION="${APP_VERSION:-1.03}"; APP_VERSION="${APP_VERSION#[vV]}"
+APP_VERSION="${APP_VERSION:-1.04}"; APP_VERSION="${APP_VERSION#[vV]}"
 [[ "$APP_VERSION" =~ ^([0-9]{1,2})\.([0-9]{1,2})$ ]] || { echo "Bad version '$APP_VERSION': use a tag like 1.00" >&2; exit 1; }
 VER=$(printf '%02d.%02d' "$((10#${BASH_REMATCH[1]}))" "$((10#${BASH_REMATCH[2]}))")
 # repository whose releases the app checks; GitHub Actions fills GITHUB_REPOSITORY itself

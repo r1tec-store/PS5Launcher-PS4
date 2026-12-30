@@ -11,6 +11,7 @@ static std::vector<std::string> history; // this app's own notifications
 #include <orbis/SystemService.h>
 #include "i18n.h"
 #define DATA_DIR "/user/data/ps5launcher" // all of the app's own files
+#define LANGUAGE_FILE DATA_DIR "/language" // the chosen interface language; none: the console's
 #define APP_ID "PSLR00001"
 #define DAEMON_ID "PSLR00002"
 #define FLAG DATA_DIR "/redirect"

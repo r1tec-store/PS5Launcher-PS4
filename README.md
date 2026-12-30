@@ -41,6 +41,10 @@ All versions and their notes: https://github.com/r1tec-store/PS5Launcher-PS4/rel
 **Control Center** (touchpad)
 - Resume or close the open game, notifications, sounds, system settings, rest mode, restart, turn off.
 
+**Languages**
+- English, Arabic, French, Spanish, Portuguese, Polish and Russian: the console's language, or one chosen in Settings > Language.
+- Texts are in `tools/translations.py` (run it to write `ps4/translations.h`).
+
 **Top bar**
 - HEN button: opens the GoldHEN or nexHEN settings page directly.
 - Settings, notifications and power buttons, and the clock.

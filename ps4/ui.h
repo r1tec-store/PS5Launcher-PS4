@@ -10,6 +10,7 @@
 #include <ft2build.h>
 #include FT_FREETYPE_H
 #include "i18n.h"
+#include "arabic.h"
 
 namespace ui {
 const int W = 1920, H = 1080;
@@ -99,7 +100,8 @@ static uint32_t next(const std::string &s, size_t &p) { // one UTF-8 letter
     while (extra-- && p < s.size()) ch = ch << 6 | (s[p++] & 0x3f);
     return ch;
 }
-static int text(uint32_t *fb, FT_Face f, int size, int x, int y, const std::string &s, uint32_t c, int a) {
+static int text(uint32_t *fb, FT_Face f, int size, int x, int y, const std::string &logical, uint32_t c, int a) {
+    const std::string s = arabic::visual(logical); // joined letters, right to left; other text unchanged
     for (size_t p = 0; p < s.size();) {
         const Glyph &g = glyph(f, size, next(s, p));
         if (a > 0)
@@ -110,7 +112,8 @@ static int text(uint32_t *fb, FT_Face f, int size, int x, int y, const std::stri
     }
     return x;
 }
-static int width(FT_Face f, int size, const std::string &s) {
+static int width(FT_Face f, int size, const std::string &logical) {
+    const std::string s = arabic::visual(logical);
     int x = 0;
     for (size_t p = 0; p < s.size();) x += glyph(f, size, next(s, p)).advance;
     return x;

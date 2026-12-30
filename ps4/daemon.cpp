@@ -22,7 +22,7 @@ static void note(const char *what, int result) {
     if (f) fprintf(f, "%lld %s 0x%08x\n", (long long)time(0), what, result), fclose(f);
 }
 int main() {
-    initLanguage();
+    initLanguage(LANGUAGE_FILE);
     if (jailbreak()) {
         sceSystemServiceRegisterDaemon();
         sceUserServiceInitialize(0);
