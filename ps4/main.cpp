@@ -267,18 +267,41 @@ int main() {
         if (games.empty() && focus != 12 && (focus == 1 || focus >= 8)) focus = 0;
         if (!games.empty() && counts[sel] != -1 && (focus == 9 || focus == 10)) focus = 0; // only titles have cards
     };
+    // PS5Launcher's own messages (folders imported, deleted, errors...) go to the notifications, not under the logo
+    std::vector<Notice> ownNotices, systemNotices; // newest first
+    long ownId = 0;
+    auto mergeNotices = [&] { // the list on the page: the PS4's and PS5Launcher's, newest first
+        notices = systemNotices;
+        notices.insert(notices.end(), ownNotices.begin(), ownNotices.end());
+        std::stable_sort(notices.begin(), notices.end(), [](const Notice &a, const Notice &b) { return a.when > b.when; });
+        dirty = 2;
+    };
+    auto inform = [&](const std::string &text) {
+        Notice n;
+        n.id = --ownId, n.when = ::time(0), n.kind = "PS5Launcher", n.text = text, n.own = n.unseen = true;
+        ownNotices.insert(ownNotices.begin(), n);
+        if (ownNotices.size() > 30) ownNotices.pop_back();
+        mergeNotices();
+    };
     auto openNotices = [&] { // new ones keep their dot on the page, then count as seen
         noticeDots = noticeSeen, page = 7, scroll = noticeRow = 0, noticeAt = 0; // and look again at once
         noticePicked.clear();
-        if (!notices.empty() && notices[0].id > noticeSeen) setNoticesSeen(noticeSeen = notices[0].id);
+        if (!systemNotices.empty() && systemNotices[0].id > noticeSeen) setNoticesSeen(noticeSeen = systemNotices[0].id);
+        for (auto &n : ownNotices) n.dot = n.unseen, n.unseen = false;
+        mergeNotices();
     };
     auto deleteNotices = [&](const std::set<long> &ids) { // from PS5Launcher's list only
-        noticeHidden.insert(ids.begin(), ids.end());
-        if (!saveDeletedNotices(noticeHidden)) status = tr("Could not save the change", "Не удалось сохранить изменения");
-        std::vector<Notice> keep;
-        for (auto &n : notices)
-            if (!ids.count(n.id)) keep.push_back(n);
-        notices.swap(keep), noticePicked.clear();
+        std::set<long> system;
+        for (long id : ids) if (id >= 0) system.insert(id);
+        noticeHidden.insert(system.begin(), system.end());
+        if (!system.empty() && !saveDeletedNotices(noticeHidden)) inform(tr("Could not save the change", "Не удалось сохранить изменения"));
+        auto drop = [&](std::vector<Notice> &list) {
+            std::vector<Notice> keep;
+            for (auto &n : list)
+                if (!ids.count(n.id)) keep.push_back(n);
+            list.swap(keep);
+        };
+        drop(systemNotices), drop(ownNotices), mergeNotices(), noticePicked.clear();
         if (noticeRow >= (int)notices.size()) noticeRow = notices.empty() ? 0 : notices.size() - 1;
         if (scroll > noticeRow) scroll = noticeRow;
         dirty = 2;
@@ -933,8 +956,8 @@ int main() {
             auto now = readNotices(user, noticeHidden);
             long newest = now.empty() ? 0 : now[0].id;
             if (newestNotice >= 0 && newest > newestNotice) banner = now[0], bannerUntil = time + 5000000; // not the old ones at start
-            if (newest != newestNotice || now.size() != notices.size()) dirty = 2;
-            notices.swap(now), newestNotice = newest;
+            if (newest != newestNotice || now.size() != systemNotices.size()) dirty = 2;
+            systemNotices.swap(now), newestNotice = newest, mergeNotices();
         }
         if (bannerUntil && time > bannerUntil) bannerUntil = 0, dirty = 2;
         const ui::Game *want = page == 0 && !games.empty() ? &games[sel] : nullptr; // whose picture is the home background
@@ -998,9 +1021,10 @@ int main() {
                 step((std::string("update check failed ") + code).c_str()); // for FTP: app.log
             } else if (update.newer()) {
                 updateInfo = tr("new version ", "доступна версия ") + update.latest;
-                status = std::string(tr("Update available: version ", "Доступно обновление: версия ")) + update.latest +
-                         "  (github.com/" UPDATE_REPO "/releases)";
+                // shown once a day for each new version: in the notifications, and as a PS4 pop-up
                 if (firstTimeToday(update.latest, ui::clockDate))
+                    inform(std::string(tr("Update available: version ", "Доступно обновление: версия ")) + update.latest +
+                           "  (github.com/" UPDATE_REPO "/releases)"),
                     notify((std::string(tr("A new version of PS5Launcher is available: ", "Доступна новая версия PS5Launcher: ")) + update.latest).c_str());
             } else updateInfo = tr("latest version", "последняя версия");
             update.state = 0, dirty = 2;
@@ -1032,6 +1056,8 @@ int main() {
         if (loader.state == 0 && resting && !games.empty() && counts[sel] == -1 && !cache.count(games[sel].id))
             loader.request(games[sel], user);
         if (page == 5 && gallery.pump()) dirty = 2;
+        // a result (imported, deleted, could not save...) goes to the notifications; what to do now stays on screen
+        if (root && !moving && !status.empty()) inform(status), status.clear();
         const bool home = page == 0 && !picking && !patching;
         if (home && blend < 1) { // 0.35 s fade
             blend += dt / 0.35f;

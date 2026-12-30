@@ -7,7 +7,10 @@
 #define NOTICE_HIDDEN DATA_DIR "/notices_deleted" // deleted in PS5Launcher, one id per line; the PS4's own list keeps them
 #include <set>
 
-struct Notice { long id = 0, when = 0; std::string kind, text, titleId, titleName; };
+struct Notice {
+    long id = 0, when = 0; std::string kind, text, titleId, titleName;
+    bool own = false, unseen = false, dot = false; // PS5Launcher's own message (id < 0): not opened yet / new on the open page
+};
 
 // "[[{"subject_id":32}],[{"subject":"PS5Launcher-2.31.pkg"}]]": the "subject" texts, without the PS4's own glyphs
 static std::string noticeText(const char *s) {
@@ -98,7 +101,7 @@ static bool saveDeletedNotices(const std::set<long> &ids) { // write aside, then
 }
 static int unreadNotices(const std::vector<Notice> &list, long seen) {
     int n = 0;
-    for (auto &x : list) n += x.id > seen;
+    for (auto &x : list) n += x.own ? x.unseen : x.id > seen;
     return n;
 }
 static std::string ago(long when) { // "5 min ago", "3 h ago", or the date
@@ -136,7 +139,7 @@ static void drawNotices(uint32_t *fb, FT_Face f, const uint32_t *base, const std
             for (int k = 0; k < 24; k++) // check mark
                 rrect(fb, 144 + k, y + 43 + (k < 8 ? 18 + k : 26 - (k - 8)), 5, 5, 2, 0x10131c, 255);
         rrect(fb, 200, y + 18, 88, 88, 18, 0x46557a, 255, noticeIcon(n, all));
-        if (n.id > seen) rrect(fb, 304, y + 34, 14, 14, 7, 0x8fb4ff, 255); // new since last time
+        if (n.own ? n.dot : n.id > seen) rrect(fb, 304, y + 34, 14, 14, 7, 0x8fb4ff, 255); // new since last time
         text(fb, f, 24, 328, y + 48, n.kind + (n.titleName.empty() || n.titleName == n.text ? "" : "  " + clip(n.titleName, 40)), 0x8fb4ff, 230);
         text(fb, f, 32, 316, y + 92, clip(n.text, 66), 0xffffff, 255);
         std::string when = ago(n.when);
