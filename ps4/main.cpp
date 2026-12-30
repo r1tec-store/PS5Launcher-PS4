@@ -846,7 +846,8 @@ int main() {
             else if (cross && focus == 4) openSettings(user);
             else if (cross && focus == 7) openNotices(), dirty = 2;
             else if (cross && focus == 5) // this app's own settings
-                rows = {{sfx::enabled ? tr("Sounds: On", "Звуки: вкл") : tr("Sounds: Off", "Звуки: выкл"), SOUND},
+                rows = {{tr("System settings", "Системные настройки"), PS4_SETTINGS},
+                        {sfx::enabled ? tr("Sounds: On", "Звуки: вкл") : tr("Sounds: Off", "Звуки: выкл"), SOUND},
                         {orderLabel(orderMode()), ORDER},
                         {limit12 ? tr("Limit home screen to 12: On", "Не больше 12 на главном экране: вкл")
                                  : tr("Limit home screen to 12: Off", "Не больше 12 на главном экране: выкл"), LIMIT},
@@ -855,7 +856,6 @@ int main() {
                           : tr("Open after boot: Off", "Открывать после загрузки: выкл"), AUTOSTART},
                         {tr("Theme", "Тема"), THEMES},
                         {tr("Import PS4 folders", "Импорт папок PS4"), IMPORT_FOLDERS},
-                        {tr("System settings", "Системные настройки"), PS4_SETTINGS},
                         {std::string(tr("PS5Launcher ", "PS5Launcher ")) + APP_VERSION + (updateInfo.empty() ? "" : ": " + updateInfo), CANCEL},
                         {tr("Close", "Закрыть"), CANCEL}},
                 item = 0, powerMenu = true, dirty = 2;
