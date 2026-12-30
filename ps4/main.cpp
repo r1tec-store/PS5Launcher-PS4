@@ -740,7 +740,7 @@ int main() {
                             rebuild(target);
                         }
                         prev = ~0u;
-                    } else if (t >= 0 && pick == DELETE) {
+                    } else if (t >= 0 && pick == DELETE && !systemTitle(games[t].id)) {
                         rows = {{tr("No, keep it", "Нет, оставить"), CANCEL},
                                 {tr("Yes, delete ", "Да, удалить ") + ui::clip(games[t].name, 32), DELETE_YES}};
                         item = 0;
@@ -912,7 +912,7 @@ int main() {
                     else add(tr("Add to favourites", "Добавить в избранное"), FAVORITE);
                     add(apps.count(target) ? tr("Move to Games", "Перенести в Игры") : tr("Move to Media", "Перенести в Медиа"), SWITCH_TAB);
                     if (opened >= 0) add(tr("Remove from folder", "Убрать из папки"), TAKE_OUT);
-                    add(tr("Delete", "Удалить"), DELETE);
+                    if (!systemTitle(target)) add(tr("Delete", "Удалить"), DELETE); // the console's own apps stay
                 } else if (opened < 0) add(tr("Create folder", "Создать папку"), NEW_FOLDER);
                 add(tr("Cancel", "Отмена"), CANCEL);
             } else if (cross && (focus == 0 || focus == 8) && !games.empty() && counts[sel] == LIBRARY_TILE) {

@@ -130,10 +130,22 @@ static void scan(std::vector<ui::Game> &list, const char *apps, const std::strin
     }
     closedir(d);
 }
+// PS4 apps that come with the console (in /system_ex/app, not /user/app): shown with the others, on Media
+static const char *const SYSTEM_TITLES[] = {"NPXS20111", "NPXS20104", "NPXS20102"}; // Library, Capture Gallery, Internet Browser
+static bool systemTitle(const std::string &id) { return !id.compare(0, 4, "NPXS"); } // never deleted
 static std::vector<ui::Game> loadGames() {
     std::vector<ui::Game> list;
     scan(list, "/user/app", "/user/appmeta/");
     scan(list, "/mnt/ext0/user/app", "/user/appmeta/external/");
+    for (const char *id : SYSTEM_TITLES) {
+        std::string dir = std::string("/system_ex/app/") + id + "/sce_sys";
+        if (access((dir + "/param.sfo").c_str(), F_OK) != 0) continue; // not on this firmware
+        char key[16];
+        snprintf(key, sizeof(key), "TITLE_%02d", g_language);
+        std::string name = g_language >= 0 ? sfoGet(dir + "/param.sfo", key) : "";
+        if (name.empty()) name = sfoGet(dir + "/param.sfo", "TITLE");
+        list.push_back({id, name.empty() ? id : name, dir, cachedIcon(id, dir + "/icon0.png")});
+    }
     std::sort(list.begin(), list.end(), byName);
     return list;
 }
